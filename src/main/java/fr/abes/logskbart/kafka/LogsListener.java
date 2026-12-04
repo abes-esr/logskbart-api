@@ -115,12 +115,10 @@ public class LogsListener {
     }
 
     private BadReportResult createFileBad(String filename) throws IOException {
-        BadReportResult result = badReportService.writeReports(
+        return badReportService.writeReports(
                 filename,
                 workInProgressMap.get(filename).getMessages()
         );
-
-        return result;
     }
 
     void notifyReports(String filename, BadReportResult reports) throws IOException {

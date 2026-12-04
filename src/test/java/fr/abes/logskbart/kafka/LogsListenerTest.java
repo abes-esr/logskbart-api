@@ -34,6 +34,7 @@ class LogsListenerTest {
     private static final String INPUT_ERROR = "Identifiant ISSN invalide";
     private static final String OTHER_ERROR = "Plusieurs ppn électroniques (040651479 OU 040651525) ont le même score. "
             + "[ publication title : Journal Test Doublon SOA-503 ]";
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private LogsListener logsListener;
     private EmailService emailService;
@@ -102,7 +103,7 @@ class LogsListenerTest {
     private void completePackage(String mode, boolean refused, String category) throws IOException {
         String filename = BASE + mode + ".tsv";
         Map<String, WorkInProgress> pending = new HashMap<>();
-        LogsListener listener = new LogsListener(new ObjectMapper(), new UtilsMapper(),
+        LogsListener listener = new LogsListener(MAPPER, new UtilsMapper(),
                 mock(LogsService.class), pending, Runnable::run, emailService,
                 new BadReportService(tempLogDir.toString()), candidatsDoublonsService);
         ReflectionTestUtils.setField(listener, "maxPacketSize", 1000);
@@ -135,7 +136,7 @@ class LogsListenerTest {
 
     private void sendMessage(LogsListener listener, String key, String level, String message) throws IOException {
         listener.listenInfoKbart2KafkaAndErrorKbart2Kafka(new ConsumerRecord<>("logs", 0, 0L, key,
-                new ObjectMapper().writeValueAsString(Map.of("level", level, "message", message))));
+                MAPPER.writeValueAsString(Map.of("level", level, "message", message))));
     }
 
     @BeforeEach
@@ -144,7 +145,7 @@ class LogsListenerTest {
         candidatsDoublonsService = mock(CandidatsDoublonsService.class);
 
         logsListener = new LogsListener(
-                new ObjectMapper(),
+                MAPPER,
                 null,
                 null,
                 Map.of(),
@@ -193,37 +194,8 @@ class LogsListenerTest {
     @Test
     @DisplayName("Un fichier FORCE produit les rapports des autres erreurs")
     void forceFileProducesOtherErrorsReports() throws IOException {
-        String filename = "TEST_PROVIDER_PACKAGE_2025-11-02_FORCE.tsv";
-        LogsService logsService = mock(LogsService.class);
-        when(candidatsDoublonsService.append(filename)).thenReturn(true);
+        when(candidatsDoublonsService.append(BASE + "_FORCE.tsv")).thenReturn(true);
 
-        logsListener = new LogsListener(
-                new ObjectMapper(),
-                new UtilsMapper(),
-                logsService,
-                new HashMap<>(),
-                Runnable::run,
-                emailService,
-                new BadReportService(tempLogDir.toString()),
-                candidatsDoublonsService
-        );
-        ReflectionTestUtils.setField(logsListener, "maxPacketSize", 1000);
-
-        String duplicateError = "Plusieurs ppn électroniques (040651479 OU 040651525) ont le même score. "
-                + "[ publication title : Journal Test Doublon SOA-503 ]";
-        logsListener.listenInfoKbart2KafkaAndErrorKbart2Kafka(new ConsumerRecord<>(
-                "logs", 0, 0L, filename + ";1",
-                "{\"level\":\"ERROR\",\"message\":\"" + duplicateError + "\"}"
-        ));
-        logsListener.listenInfoKbart2KafkaAndErrorKbart2Kafka(new ConsumerRecord<>(
-                "logs", 0, 1L, filename,
-                "{\"level\":\"INFO\",\"message\":\"Traitement terminé pour fichier " + filename + "\"}"
-        ));
-
-        Path otherReport = tempLogDir.resolve("bad")
-                .resolve("TEST_PROVIDER_PACKAGE_2025-11-02_FORCE_other.bad");
-        org.junit.jupiter.api.Assertions.assertTrue(Files.exists(otherReport));
-        verifyNoInteractions(emailService);
-        verify(candidatsDoublonsService).append(filename);
+        completePackage("_FORCE", false, "other");
     }
 }
