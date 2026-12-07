@@ -22,12 +22,10 @@ public class BadReportService {
 
     private static final String HEADER = "LINE\tMESSAGE\t" + System.lineSeparator();
 
-    private final Path reportDirectory;
     private final Path badDirectory;
 
     public BadReportService(@Value("${abes.path-to-reports:tempLog}") String reportDirectory) {
-        this.reportDirectory = Path.of(reportDirectory);
-        this.badDirectory = this.reportDirectory.resolve("bad");
+        this.badDirectory = Path.of(reportDirectory).resolve("bad");
     }
 
     public BadReportResult writeReports(String filename, List<LogKbart> logs) throws IOException {
@@ -56,10 +54,6 @@ public class BadReportService {
         writeReport(reportOther, otherErrors);
 
         return new BadReportResult(!errors400.isEmpty(), !otherErrors.isEmpty());
-    }
-
-    public Path reportDirectory() {
-        return reportDirectory;
     }
 
     public Path report400Path(String filename) {
